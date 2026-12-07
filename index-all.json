@@ -89,9 +89,29 @@
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/kubb.webox.enc"
     },
     {
+      "name": "蒙太奇",
+      "type": "js",
+      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/montage.webox.enc"
+    },
+    {
       "name": "三号动漫",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/app.sanhao.anime.webox.webox.enc"
+    },
+    {
+      "name": "小黄人",
+      "type": "js",
+      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/minions.webox.enc"
+    },
+    {
+      "name": "粉猪追剧",
+      "type": "js",
+      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/pinkpig.webox.enc"
+    },
+    {
+      "name": "小柚子",
+      "type": "js",
+      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/pomelo.webox.enc"
     },
     {
       "name": "剧踪影院",

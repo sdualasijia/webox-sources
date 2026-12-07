@@ -111,13 +111,16 @@ function readMeta(file) {
   // 锚定 WeBox.define 头部，避免误抓线路/分组里的 id/name
   const di = txt.indexOf('WeBox.define');
   const head = di >= 0 ? txt.slice(di, di + 4000) : txt;
-  const grab = (re) => (head.match(re) || [])[1];
+  const grab = (re, s) => ((s || head).match(re) || [])[1];
+  // 新式结构：顶部 const CONFIG = {"id":...,"name":...,"version":...} + WeBox.define(meta({...}))
+  const cfg = (txt.match(/const CONFIG\s*=\s*\{([\s\S]*?)\n\}/) || [])[1] || '';
+  const cfgGrab = (k) => grab(new RegExp('"' + k + '"\\s*:\\s*"([^"]+)"'), cfg);
   return {
-    id: grab(/\bid\s*:\s*['"]([^'"]+)['"]/),
-    name: grab(/\bname\s*:\s*['"]([^'"]+)['"]/),
-    version: grab(/\bversion\s*:\s*['"]([\d.]+)['"]/),
-    api: grab(/\bapi\s*:\s*['"]([\d.]+)['"]/),
-    requires: (grab(/requires\s*:\s*\[([^\]]*)\]/) || '').replace(/['"\s]/g, ''),
+    id: cfgGrab('id') || grab(/\bid\s*:\s*['"]([^'"]+)['"]/),
+    name: cfgGrab('name') || grab(/\bname\s*:\s*['"]([^'"]+)['"]/),
+    version: cfgGrab('version') || grab(/\bversion\s*:\s*['"]([\d.]+)['"]/),
+    api: grab(/\bapi\s*:\s*['"]([\d.]+)['"]/, txt),
+    requires: (grab(/requires\s*:\s*\[([^\]]*)\]/, txt) || '').replace(/['"\s]/g, ''),
   };
 }
 
