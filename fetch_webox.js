@@ -109,6 +109,57 @@ function decryptEnc(buf) {
   d.setAAD(Buffer.concat([Buffer.from('WBXJS1.'), Buffer.from([id])]));
   return Buffer.concat([d.update(body.slice(13, -16)), d.final()]).toString('utf8');
 }
+function encryptEnc(text) {
+  const nonce = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', SCRIPT_KEY, nonce);
+  c.setAAD(Buffer.concat([Buffer.from('WBXJS1.'), Buffer.from([1])]));
+  const ct = Buffer.concat([c.update(Buffer.from(text, 'utf8')), c.final()]);
+  return 'WBXJS1.' + Buffer.concat([Buffer.from([1]), nonce, ct, c.getAuthTag()]).toString('base64url');
+}
+// 死线路自动跳过补丁（蒙太奇/粉猪追剧同款模板）：play() 当前线路失败时按同名选集试其他线路
+const PATCH_TARGETS = /montage|pinkpig/;
+const PATCH_HEAD = [
+  "    const { groups } = await show(ctx, req.contentId);\n",
+  "    const group = groups.find(value => value.id === req.groupId);\n",
+  "    const episode = group?.episodes.find(value => value.id === req.episodeId);\n",
+  "    if (!episode) ctx.fail('NOT_FOUND', '选集已变化，请重新打开详情');\n",
+].join('');
+const PATCH_PLAY = `  async play(ctx, req) {
+    const { groups } = await show(ctx, req.contentId);
+    const group = groups.find(value => value.id === req.groupId);
+    const episode = group?.episodes.find(value => value.id === req.episodeId);
+    if (!episode) ctx.fail('NOT_FOUND', '选集已变化，请重新打开详情');
+    const order = [group, ...groups.filter(g => g !== group)];
+    let lastErr;
+    for (const g of order) {
+      const ep = g === group ? episode : (g.episodes.find(e => e.name === episode.name) || g.episodes[group.episodes.indexOf(episode)]);
+      if (!ep) continue;
+      try { return await resolveLine(ctx, g, ep); }
+      catch (e) { ctx.signal.throwIfAborted(); lastErr = e; }
+    }
+    if (lastErr) throw lastErr;
+    ctx.fail('INVALID_RESPONSE', '所有线路都没有返回媒体地址');
+  }`;
+function lineSkipPatch(text) {
+  text = text.replace(/\r\n/g, '\n');
+  const start = text.indexOf('  async play(ctx, req) {');
+  if (start < 0) return null;
+  let i = text.indexOf('{', start), depth = 0, end = -1;
+  for (; i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
+  }
+  if (end < 0) return null;
+  let body = text.slice(start, end).replace('  async play(ctx, req) {', '');
+  body = body.slice(0, body.lastIndexOf('}'));
+  if (!body.includes(PATCH_HEAD)) return null;
+  body = body.replace(PATCH_HEAD, '');
+  const resolveLine = 'async function resolveLine(ctx, group, episode) {' + body + '}\n\n';
+  let out = text.slice(0, start) + PATCH_PLAY + text.slice(end);
+  const defIdx = out.indexOf('WeBox.define(');
+  if (defIdx < 0) return null;
+  return out.slice(0, defIdx) + resolveLine + out.slice(defIdx);
+}
 
 function readMeta(file) {
   let txt;
@@ -200,7 +251,13 @@ function main() {
     report.push({ ...e, slug, target, light: light(e.meta.requires) });
     if (!DRY) {
       fs.mkdirSync(path.join(REPO_DIR, 'sources'), { recursive: true });
-      fs.copyFileSync(e.local, path.join(REPO_DIR, target));
+      const dest = path.join(REPO_DIR, target);
+      let patched = false;
+      if (PATCH_TARGETS.test(slug) && target.endsWith('.enc')) {
+        const p = lineSkipPatch(decryptEnc(fs.readFileSync(e.local)));
+        if (p) { fs.writeFileSync(dest, encryptEnc(p)); patched = true; }
+      }
+      if (!patched) fs.copyFileSync(e.local, dest);
     }
   }
   for (const [url, info] of remoteUrls) {
