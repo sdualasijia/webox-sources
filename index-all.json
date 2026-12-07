@@ -39,11 +39,6 @@
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/tv.dbku.webox.webox.js"
     },
     {
-      "name": "黑料网",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/com.heiliao.webox.webox.enc"
-    },
-    {
       "name": "红果短剧",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/hongguo.webox.enc"
@@ -52,21 +47,6 @@
       "name": "厂长",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/com.changzhang.webox.webox.enc"
-    },
-    {
-      "name": "Bad.news",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/news.bad.webox.webox.enc"
-    },
-    {
-      "name": "每日大赛",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/cc.dfizhauii.mrds.webox.webox.enc"
-    },
-    {
-      "name": "Hanime1.me",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/hanime1.webox.js"
     },
     {
       "name": "橘汁",
@@ -117,11 +97,6 @@
       "name": "剧踪影院",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/juzong.webox.enc"
-    },
-    {
-      "name": "51吃瓜",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/com.cg51.webox.webox.enc"
     }
   ]
 }

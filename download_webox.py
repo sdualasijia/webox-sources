@@ -23,6 +23,8 @@ SEARCH_DIRS = [
 ]
 API_ID = 2040
 API_HASH = "b18441a1ff607e10a989891a5462e627"  # Telegram Desktop 公开 API 凭据
+# 成人源不下载（里番 + 吃瓜黑料类）
+ADULT = re.compile(r"hanime1|heiliao|mrds|cg51|badnews|黑料|每日大赛|51吃瓜", re.I)
 
 
 def proxy_tuple():
@@ -55,6 +57,8 @@ async def main():
                 None,
             )
             if not name or not re.search(r"\.webox\.(enc|js)$", name, re.I):
+                continue
+            if ADULT.search(name):
                 continue
             if name in seen:
                 continue

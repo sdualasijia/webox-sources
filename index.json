@@ -24,16 +24,6 @@
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/tv.dbku.webox.webox.js"
     },
     {
-      "name": "Bad.news",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/news.bad.webox.webox.enc"
-    },
-    {
-      "name": "Hanime1.me",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/hanime1.webox.js"
-    },
-    {
       "name": "橘汁",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/juzi.webox.enc"
