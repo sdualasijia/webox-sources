@@ -130,16 +130,30 @@ const PATCH_PLAY = `  async play(ctx, req) {
     const episode = group?.episodes.find(value => value.id === req.episodeId);
     if (!episode) ctx.fail('NOT_FOUND', '选集已变化，请重新打开详情');
     const order = [group, ...groups.filter(g => g !== group)];
-    let lastErr;
+    let lastErr, fallback;
     for (const g of order) {
       const ep = g === group ? episode : (g.episodes.find(e => e.name === episode.name) || g.episodes[group.episodes.indexOf(episode)]);
       if (!ep) continue;
       try { return await resolveLine(ctx, g, ep); }
-      catch (e) { ctx.signal.throwIfAborted(); lastErr = e; }
+      catch (e) { ctx.signal.throwIfAborted(); if (e.wbxSkip && !fallback) fallback = e.wbxSkip; lastErr = e; }
     }
+    if (fallback) return { sources: [media(ctx, fallback.address, { name: fallback.name })] };
     if (lastErr) throw lastErr;
     ctx.fail('INVALID_RESPONSE', '所有线路都没有返回媒体地址');
   }`;
+// 预探媒体地址是否会触发 iOS 16MiB 代理缓冲超限：HLS/DASH 或支持 Range(206) 安全；
+// 不支持 Range(回 200) 的大单文件会被原生代理整段缓冲而超限，跳过。
+const PATCH_HELPERS = `function skipLine(name, address) { const e = new Error('线路缓冲不可用，尝试其他线路'); e.wbxSkip = { name: name, address: address }; return e; }
+async function probePlayable(ctx, address) {
+  if (/\\.(m3u8|mpd)(?:$|[?#])/i.test(address)) return true;
+  try {
+    const r = await ctx.http.get(address, { headers: { 'User-Agent': CONFIG.user_agent, Range: 'bytes=0-1023' }, responseType: 'text', timeoutMs: 8000, maxResponseBytes: 1048576 });
+    if (r.status === 206) return true;
+    if (r.status === 200 && String(r.data).indexOf('#EXTM3U') === 0) return true;
+    return false;
+  } catch (e) { ctx.signal.throwIfAborted(); return false; }
+}
+`;
 function lineSkipPatch(text) {
   text = text.replace(/\r\n/g, '\n');
   const start = text.indexOf('  async play(ctx, req) {');
@@ -154,11 +168,16 @@ function lineSkipPatch(text) {
   body = body.slice(0, body.lastIndexOf('}'));
   if (!body.includes(PATCH_HEAD)) return null;
   body = body.replace(PATCH_HEAD, '');
+  const directRet = '      return { sources: [media(ctx, episode.address, { name: group.name })] };';
+  const parserRet = '        if (final) return { sources: [media(ctx, final, { name: group.name })] };';
+  if (!body.includes(directRet) || !body.includes(parserRet)) return null;
+  body = body.replace(directRet, '      if (await probePlayable(ctx, episode.address)) return { sources: [media(ctx, episode.address, { name: group.name })] }; throw skipLine(group.name, episode.address);');
+  body = body.replace(parserRet, '        if (final) { if (await probePlayable(ctx, final)) return { sources: [media(ctx, final, { name: group.name })] }; throw skipLine(group.name, final); }');
   const resolveLine = 'async function resolveLine(ctx, group, episode) {' + body + '}\n\n';
   let out = text.slice(0, start) + PATCH_PLAY + text.slice(end);
   const defIdx = out.indexOf('WeBox.define(');
   if (defIdx < 0) return null;
-  return out.slice(0, defIdx) + resolveLine + out.slice(defIdx);
+  return out.slice(0, defIdx) + PATCH_HELPERS + resolveLine + out.slice(defIdx);
 }
 
 function readMeta(file) {
