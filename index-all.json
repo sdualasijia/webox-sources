@@ -4,34 +4,14 @@
   "author": "auto from t.me/ddgksf2021",
   "sources": [
     {
-      "name": "萌圈动漫",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/mengquan.apk.webox.enc"
-    },
-    {
       "name": "Destiny TV",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/tvfans.webox.js"
     },
     {
-      "name": "央视频",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/yangshipin.apk.webox.enc"
-    },
-    {
-      "name": "低调影视",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/app.ddys.independent.webox.webox.enc"
-    },
-    {
       "name": "南瓜",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/nangua.webox.enc"
-    },
-    {
-      "name": "欧乐影院",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/com.olehdtv.webox.webox.js"
     },
     {
       "name": "独播库",
@@ -44,16 +24,6 @@
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/hongguo.webox.enc"
     },
     {
-      "name": "厂长",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/com.changzhang.webox.webox.enc"
-    },
-    {
-      "name": "橘汁",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/juzi.webox.enc"
-    },
-    {
       "name": "瓜子",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/guazi.webox.enc"
@@ -62,11 +32,6 @@
       "name": "大师兄",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/dsx.webox.js"
-    },
-    {
-      "name": "酷播",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/kubb.webox.enc"
     },
     {
       "name": "蒙太奇",

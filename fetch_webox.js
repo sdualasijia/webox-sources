@@ -28,6 +28,10 @@ const DRY = process.argv.includes('--dry-run');
 const NO_PUSH = process.argv.includes('--no-push');
 // 成人源排除（用户口径：里番 + 吃瓜黑料类爆料站均算成人）
 const ADULT = /hanime1|heiliao|mrds|cg51|news\.bad|黑料|每日大赛|51吃瓜|badnews/i;
+// iOS 真机实测不可用排除（2026-12-07，WeBox iOS 0.1.20）：
+// 萌圈(compute缺失null.message)/央视频(JCE字段超限)/低调影视(browserSession加载失败)/
+// 欧乐影院(官方网页播放器)/厂长(16MiB缓冲超限)/橘汁=小橘(源加载失败)/酷播(拒绝访客)
+const IOS_BAD = /mengquan|yangshipin|央视频|ddys|低调|olehdtv|欧乐|changzhang|厂长|juzi|小橘|橘汁|kubb|酷播|萌圈/i;
 
 function curl(url) {
   const args = ['-s', '--max-time', '40', '-A', 'Mozilla/5.0'];
@@ -153,12 +157,14 @@ function main() {
   const noMeta = [];
   for (const [filename, info] of [...posts.entries()].sort((a, b) => a[1].post - b[1].post)) {
     if (ADULT.test(filename)) continue;
+    if (IOS_BAD.test(filename)) continue;
     const local = findLocal(filename);
     if (!local) { missing.push({ filename, ...info }); continue; }
     let meta;
     try { meta = readMeta(local); } catch (e) { noMeta.push({ filename, err: e.message }); continue; }
     if (!meta.id) { noMeta.push({ filename, err: '未找到 WeBox.define id' }); continue; }
     if (ADULT.test(meta.id) || ADULT.test(meta.name || '')) continue;
+    if (IOS_BAD.test(meta.id) || IOS_BAD.test(meta.name || '')) continue;
     const entry = { filename, local, meta, post: info.post, date: info.date };
     const prev = entries.get(meta.id);
     if (!prev || cmpVer(meta.version, prev.meta.version) > 0 ||
@@ -199,6 +205,7 @@ function main() {
   }
   for (const [url, info] of remoteUrls) {
     if (ADULT.test(url)) continue;
+    if (IOS_BAD.test(url)) continue;
     sources.push({ name: url.split('/').pop().replace(/\.webox\.(enc|js)$/, ''), type: 'js', url });
     report.push({ filename: url, meta: { name: '(正文直链)', requires: '' }, light: true, target: url, date: info.date });
   }

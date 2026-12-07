@@ -25,6 +25,8 @@ API_ID = 2040
 API_HASH = "b18441a1ff607e10a989891a5462e627"  # Telegram Desktop 公开 API 凭据
 # 成人源不下载（里番 + 吃瓜黑料类）
 ADULT = re.compile(r"hanime1|heiliao|mrds|cg51|badnews|黑料|每日大赛|51吃瓜", re.I)
+# iOS 真机实测不可用（2026-12-07）：萌圈/央视频/低调影视/欧乐影院/厂长/小橘(橘汁)/酷播
+IOS_BAD = re.compile(r"萌圈|央视频|低调|欧乐|厂长|小橘|酷播|mengquan|yangshipin|ddys|olehdtv|changzhang|kubb", re.I)
 
 
 def proxy_tuple():
@@ -59,6 +61,8 @@ async def main():
             if not name or not re.search(r"\.webox\.(enc|js)$", name, re.I):
                 continue
             if ADULT.search(name):
+                continue
+            if IOS_BAD.search(name):
                 continue
             if name in seen:
                 continue
