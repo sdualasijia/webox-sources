@@ -1,0 +1,227 @@
+#!/usr/bin/env node
+// 聚合 t.me/ddgksf2021 频道的 #webox 资源为 WeBox 订阅（index.json + 原始脚本文件）。
+// 用法: node fetch_webox.js [--dry-run] [--no-push]
+// 依赖: curl（走代理抓 TG 网页预览）、git/ssh（推送）；TG 附件需先在 AyuGram 下载到本地目录。
+'use strict';
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const os = require('os');
+
+const PROXY = process.env.WEBOX_PROXY || 'http://127.0.0.1:6152'; // 设为 direct 则直连
+const CHANNEL = process.env.WEBOX_CHANNEL || 'ddgksf2021';
+const GH_USER = process.env.WEBOX_GH_USER || 'sdualasijia';
+const REPO = process.env.WEBOX_REPO || 'webox-sources';
+const BRANCH = 'main';
+const RAW_BASE = `https://raw.githubusercontent.com/${GH_USER}/${REPO}/${BRANCH}`;
+const HOME = os.homedir();
+const DL_DIRS = [
+  path.join(HOME, 'Downloads/AyuGram Desktop'),
+  path.join(HOME, 'Downloads/AyuGram Desktop/webox'),
+];
+const REPO_DIR = __dirname;
+// WeBox 客户端内置的公开脚本密钥（webox-script-keys.json keyId=1），仅用于读取元数据去重
+const SCRIPT_KEY = Buffer.from('VcfsUmEk7bexW5FRFZHXtPw0vy4C8wLEaAZdRcG+uJM=', 'base64');
+const DRY = process.argv.includes('--dry-run');
+const NO_PUSH = process.argv.includes('--no-push');
+
+function curl(url) {
+  const args = ['-s', '--max-time', '40', '-A', 'Mozilla/5.0'];
+  if (PROXY !== 'direct') args.push('-x', PROXY);
+  args.push(url);
+  let lastErr;
+  for (let i = 0; i < 3; i++) {
+    try { return execFileSync('curl', args, { maxBuffer: 64 * 1024 * 1024 }).toString('utf8'); }
+    catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+function parsePage(html, posts, remoteUrls) {
+  const chunks = html.split('<div class="tgme_widget_message ').slice(1);
+  let minId = Infinity, minDate = '9999', added = 0;
+  for (const p of chunks) {
+    const pm = p.match(/data-post="[^/]+\/(\d+)"/);
+    if (!pm) continue;
+    const id = Number(pm[1]);
+    minId = Math.min(minId, id);
+    const dm = p.match(/<time[^>]*datetime="([^"]+)"/);
+    const date = dm ? dm[1] : '';
+    if (date && date < minDate) minDate = date;
+    const docs = p.matchAll(/document_title[^>]*>(.*?)<\/div>\s*<div class="tgme_widget_message_document_extra[^>]*>(.*?)<\/div>/gs);
+    for (const d of docs) {
+      const name = d[1].replace(/<[^>]+>/g, '').trim();
+      if (!/\.webox\.(enc|js)$/i.test(name)) continue;
+      const prev = posts.get(name);
+      if (!prev || id > prev.post) { posts.set(name, { post: id, date, size: d[2] }); added++; }
+    }
+    const tm = p.match(/js-message_text[^>]*>([\s\S]*?)<\/div>/);
+    if (tm) {
+      for (const um of tm[1].matchAll(/https?:\/\/[^\s<>"']+\.webox\.(?:enc|js)/g)) {
+        const prev = remoteUrls.get(um[0]);
+        if (!prev || id > prev.post) { remoteUrls.set(um[0], { post: id, date }); added++; }
+      }
+    }
+  }
+  return { minId, minDate, added };
+}
+
+function scrapeChannel() {
+  const posts = new Map(); // filename -> {post, date, size}
+  const remoteUrls = new Map(); // url -> {post, date}
+  // 1) #webox 标签搜索（全历史）
+  let before = null;
+  for (let page = 0; page < 30; page++) {
+    const url = `https://t.me/s/${CHANNEL}?q=webox${before ? `&before=${before}` : ''}`;
+    const { minId, added } = parsePage(curl(url), posts, remoteUrls);
+    if (!isFinite(minId) || minId >= (before || Infinity)) break;
+    if (added === 0 && before !== null) break;
+    before = minId;
+  }
+  // 2) 回扫近期全量历史，补齐未打标签的早期 webox 附件
+  const since = process.env.WEBOX_SINCE || '2026-11-20';
+  before = null;
+  for (let page = 0; page < 60; page++) {
+    const url = `https://t.me/s/${CHANNEL}${before ? `?before=${before}` : ''}`;
+    const { minId, minDate } = parsePage(curl(url), posts, remoteUrls);
+    if (!isFinite(minId) || minId >= (before || Infinity)) break;
+    if (minDate < since) break;
+    before = minId;
+  }
+  return { posts, remoteUrls };
+}
+
+function decryptEnc(buf) {
+  const s = buf.toString('utf8').replace(/^\uFEFF/, '').trim();
+  if (!s.startsWith('WBXJS1.')) throw new Error('bad magic');
+  const body = Buffer.from(s.slice(7), 'base64url');
+  const id = body[0];
+  const d = crypto.createDecipheriv('aes-256-gcm', SCRIPT_KEY, body.slice(1, 13));
+  d.setAuthTag(body.slice(-16));
+  d.setAAD(Buffer.concat([Buffer.from('WBXJS1.'), Buffer.from([id])]));
+  return Buffer.concat([d.update(body.slice(13, -16)), d.final()]).toString('utf8');
+}
+
+function readMeta(file) {
+  let txt;
+  if (file.endsWith('.enc')) txt = decryptEnc(fs.readFileSync(file));
+  else txt = fs.readFileSync(file, 'utf8');
+  // 锚定 WeBox.define 头部，避免误抓线路/分组里的 id/name
+  const di = txt.indexOf('WeBox.define');
+  const head = di >= 0 ? txt.slice(di, di + 4000) : txt;
+  const grab = (re) => (head.match(re) || [])[1];
+  return {
+    id: grab(/\bid\s*:\s*['"]([^'"]+)['"]/),
+    name: grab(/\bname\s*:\s*['"]([^'"]+)['"]/),
+    version: grab(/\bversion\s*:\s*['"]([\d.]+)['"]/),
+    api: grab(/\bapi\s*:\s*['"]([\d.]+)['"]/),
+    requires: (grab(/requires\s*:\s*\[([^\]]*)\]/) || '').replace(/['"\s]/g, ''),
+  };
+}
+
+function cmpVer(a, b) {
+  const pa = (a || '0').split('.').map(Number), pb = (b || '0').split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+function findLocal(filename) {
+  for (const dir of DL_DIRS) {
+    const f = path.join(dir, filename);
+    if (fs.existsSync(f)) return f;
+  }
+  return null;
+}
+
+function main() {
+  console.log(`抓取频道 t.me/${CHANNEL} #webox …`);
+  const { posts, remoteUrls } = scrapeChannel();
+  console.log(`频道附件 ${posts.size} 个，正文直链 ${remoteUrls.size} 条`);
+
+  const entries = new Map(); // sourceId -> entry
+  const missing = [];
+  const noMeta = [];
+  for (const [filename, info] of [...posts.entries()].sort((a, b) => a[1].post - b[1].post)) {
+    const local = findLocal(filename);
+    if (!local) { missing.push({ filename, ...info }); continue; }
+    let meta;
+    try { meta = readMeta(local); } catch (e) { noMeta.push({ filename, err: e.message }); continue; }
+    if (!meta.id) { noMeta.push({ filename, err: '未找到 WeBox.define id' }); continue; }
+    const entry = { filename, local, meta, post: info.post, date: info.date };
+    const prev = entries.get(meta.id);
+    if (!prev || cmpVer(meta.version, prev.meta.version) > 0 ||
+        (cmpVer(meta.version, prev.meta.version) === 0 && info.post > prev.post)) {
+      entries.set(meta.id, entry);
+    }
+  }
+
+  // 本地修正版优先（如 大师兄-修正.webox.js，修复 identifyRow 探测 bug）
+  for (const dir of DL_DIRS) {
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir).filter((x) => x.includes('修正') && x.endsWith('.webox.js'))) {
+      try {
+        const meta = readMeta(path.join(dir, f));
+        if (meta.id && entries.has(meta.id)) {
+          entries.set(meta.id, { filename: f, local: path.join(dir, f), meta, post: Infinity, date: '本地修正版' });
+        }
+      } catch { /* 忽略无法解析的修正版 */ }
+    }
+  }
+
+  const light = (r) => !r || r.split(',').every((c) => ['html', 'crypto', ''].includes(c));
+  const sources = [];
+  const report = [];
+  const usedSlugs = new Set();
+  for (const [id, e] of entries) {
+    let slug = id.replace(/^dev\.webox\.(native\.)?/, '').replace(/[^A-Za-z0-9._-]/g, '_') || 'source';
+    while (usedSlugs.has(slug)) slug += '_';
+    usedSlugs.add(slug);
+    const ext = e.filename.endsWith('.enc') ? '.webox.enc' : '.webox.js';
+    const target = `sources/${slug}${ext}`;
+    sources.push({ name: e.meta.name || e.filename.replace(/\.webox\.(enc|js)$/, ''), type: 'js', url: `${RAW_BASE}/${target}` });
+    report.push({ ...e, slug, target, light: light(e.meta.requires) });
+    if (!DRY) {
+      fs.mkdirSync(path.join(REPO_DIR, 'sources'), { recursive: true });
+      fs.copyFileSync(e.local, path.join(REPO_DIR, target));
+    }
+  }
+  for (const [url, info] of remoteUrls) {
+    sources.push({ name: url.split('/').pop().replace(/\.webox\.(enc|js)$/, ''), type: 'js', url });
+    report.push({ filename: url, meta: { name: '(正文直链)', requires: '' }, light: true, target: url, date: info.date });
+  }
+
+  const index = { name: 'Cuttlefish WeBox 聚合', version: 1, author: `auto from t.me/${CHANNEL}`, sources };
+  if (!DRY) fs.writeFileSync(path.join(REPO_DIR, 'index.json'), JSON.stringify(index, null, 2) + '\n');
+
+  console.log('\n== 已聚合 ==');
+  for (const r of report.sort((a, b) => (a.light === b.light ? 0 : a.light ? -1 : 1))) {
+    console.log(`${r.light ? '轻' : '重'}  ${(r.meta.name || r.filename).padEnd(14)} api=${r.meta.api || '?'} [${r.meta.requires || '无'}]  ${r.target}`);
+  }
+  if (missing.length) {
+    console.log('\n== 频道有但本地未下载（去 AyuGram 下载后重跑）==');
+    for (const m of missing) console.log(`https://t.me/${CHANNEL}/${m.post}  ${m.filename}  (${m.size})`);
+  }
+  if (noMeta.length) {
+    console.log('\n== 解析失败 ==');
+    for (const m of noMeta) console.log(`${m.filename}: ${m.err}`);
+  }
+  console.log(`\n订阅地址: ${RAW_BASE}/index.json`);
+  if (DRY) { console.log('(dry-run，未写文件)'); return; }
+
+  const git = (...a) => execFileSync('git', a, { cwd: REPO_DIR, stdio: 'inherit' });
+  if (!fs.existsSync(path.join(REPO_DIR, '.git'))) {
+    git('init', '-b', BRANCH);
+    git('remote', 'add', 'origin', `git@github.com:${GH_USER}/${REPO}.git`);
+  }
+  git('add', 'index.json', 'sources', 'fetch_webox.js', 'README.md');
+  const status = execFileSync('git', ['status', '--porcelain'], { cwd: REPO_DIR }).toString().trim();
+  if (!status) { console.log('无变更，跳过提交'); return; }
+  git('commit', '-m', `update: ${sources.length} sources from t.me/${CHANNEL} (${new Date().toISOString().slice(0, 10)})`);
+  if (!NO_PUSH) git('push', '-u', 'origin', BRANCH);
+}
+
+main();
