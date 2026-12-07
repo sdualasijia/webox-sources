@@ -19,6 +19,7 @@ const HOME = os.homedir();
 const DL_DIRS = [
   path.join(HOME, 'Downloads/AyuGram Desktop'),
   path.join(HOME, 'Downloads/AyuGram Desktop/webox'),
+  path.join(HOME, 'Downloads/AyuGram Desktop/webox-auto'),
 ];
 const REPO_DIR = __dirname;
 // WeBox 客户端内置的公开脚本密钥（webox-script-keys.json keyId=1），仅用于读取元数据去重
@@ -194,8 +195,16 @@ function main() {
     report.push({ filename: url, meta: { name: '(正文直链)', requires: '' }, light: true, target: url, date: info.date });
   }
 
-  const index = { name: 'Cuttlefish WeBox 聚合', version: 1, author: `auto from t.me/${CHANNEL}`, sources };
-  if (!DRY) fs.writeFileSync(path.join(REPO_DIR, 'index.json'), JSON.stringify(index, null, 2) + '\n');
+  const lightSources = sources.filter((s) => {
+    const r = report.find((x) => `${RAW_BASE}/${x.target}` === s.url || x.target === s.url);
+    return r ? r.light : true;
+  });
+  const index = { name: 'Cuttlefish WeBox 聚合（iOS 轻源）', version: 1, author: `auto from t.me/${CHANNEL}`, sources: lightSources };
+  const indexAll = { name: 'Cuttlefish WeBox 聚合（全量）', version: 1, author: `auto from t.me/${CHANNEL}`, sources };
+  if (!DRY) {
+    fs.writeFileSync(path.join(REPO_DIR, 'index.json'), JSON.stringify(index, null, 2) + '\n');
+    fs.writeFileSync(path.join(REPO_DIR, 'index-all.json'), JSON.stringify(indexAll, null, 2) + '\n');
+  }
 
   console.log('\n== 已聚合 ==');
   for (const r of report.sort((a, b) => (a.light === b.light ? 0 : a.light ? -1 : 1))) {
@@ -209,7 +218,8 @@ function main() {
     console.log('\n== 解析失败 ==');
     for (const m of noMeta) console.log(`${m.filename}: ${m.err}`);
   }
-  console.log(`\n订阅地址: ${RAW_BASE}/index.json`);
+  console.log(`\niOS 轻源订阅: ${RAW_BASE}/index.json  (${lightSources.length} 个)`);
+  console.log(`全量订阅:     ${RAW_BASE}/index-all.json  (${sources.length} 个)`);
   if (DRY) { console.log('(dry-run，未写文件)'); return; }
 
   const git = (...a) => execFileSync('git', a, { cwd: REPO_DIR, stdio: 'inherit' });
@@ -217,7 +227,7 @@ function main() {
     git('init', '-b', BRANCH);
     git('remote', 'add', 'origin', `git@github.com:${GH_USER}/${REPO}.git`);
   }
-  git('add', 'index.json', 'sources', 'fetch_webox.js', 'README.md');
+  git('add', 'index.json', 'index-all.json', 'sources', 'fetch_webox.js', 'download_webox.py', 'update_webox.sh', 'README.md');
   const status = execFileSync('git', ['status', '--porcelain'], { cwd: REPO_DIR }).toString().trim();
   if (!status) { console.log('无变更，跳过提交'); return; }
   git('commit', '-m', `update: ${sources.length} sources from t.me/${CHANNEL} (${new Date().toISOString().slice(0, 10)})`);

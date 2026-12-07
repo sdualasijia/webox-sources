@@ -1,27 +1,12 @@
 {
-  "name": "Cuttlefish WeBox 聚合",
+  "name": "Cuttlefish WeBox 聚合（iOS 轻源）",
   "version": 1,
   "author": "auto from t.me/ddgksf2021",
   "sources": [
     {
-      "name": "萌圈动漫",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/mengquan.apk.webox.enc"
-    },
-    {
       "name": "Destiny TV",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/tvfans.webox.js"
-    },
-    {
-      "name": "央视频",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/yangshipin.apk.webox.enc"
-    },
-    {
-      "name": "低调影视",
-      "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/app.ddys.independent.webox.webox.enc"
     },
     {
       "name": "南瓜",
@@ -39,24 +24,29 @@
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/tv.dbku.webox.webox.js"
     },
     {
-      "name": "黑料网",
+      "name": "Bad.news",
       "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/com.heiliao.webox.webox.enc"
+      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/news.bad.webox.webox.enc"
     },
     {
-      "name": "厂长",
+      "name": "Hanime1.me",
       "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/com.changzhang.webox.webox.enc"
+      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/hanime1.webox.js"
     },
     {
-      "name": "每日大赛",
+      "name": "橘汁",
       "type": "js",
-      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/cc.dfizhauii.mrds.webox.webox.enc"
+      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/juzi.webox.enc"
     },
     {
       "name": "大师兄",
       "type": "js",
       "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/dsx.webox.js"
+    },
+    {
+      "name": "三号动漫",
+      "type": "js",
+      "url": "https://raw.githubusercontent.com/sdualasijia/webox-sources/main/sources/app.sanhao.anime.webox.webox.enc"
     },
     {
       "name": "剧踪影院",
